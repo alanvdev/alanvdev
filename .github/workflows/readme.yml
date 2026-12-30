@@ -1,0 +1,38 @@
+name: readme
+
+# Vuelve a pintar el README con los commits del día y publica las imágenes en la rama output.
+on:
+  schedule:
+    - cron: "20 9 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["generator/**", ".github/workflows/readme.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme
+  cancel-in-progress: true
+
+jobs:
+  paint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node generator/build.mjs
+      # Un solo commit sin historia: la rama no crece aunque se pinte a diario.
+      - name: publicar en output
+        run: |
+          rm dist/readme.md dist/preview.html
+          cd dist
+          git init -q -b output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "chore: paint daily readme"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" output
